@@ -43,8 +43,10 @@ old_opts <- options(mc.cores = 1, rf.cores = 1)
 Random forests [@Breiman:2001] are a non-parametric ensemble method that
 requires no distributional or functional assumptions on how covariates relate to
 the response. The method builds a large collection of de-correlated decision
-trees via bootstrap aggregation (bagging) and random feature selection, then
-averages their predictions to smooth out the noise any single tree carries. The
+trees, each grown on a random subsample of the cases (by default
+randomForestSRC draws 63.2% of them without replacement) and choosing from a
+random subset of candidate variables at each split, then averages their
+predictions to smooth out the noise any single tree carries. The
 **randomForestSRC** package [@Ishwaran:RFSRC:software:2026] provides a unified
 implementation for survival, regression, and classification forests.
 
@@ -146,7 +148,8 @@ detects the regression family from the continuous response.
 ```{r rfsrc-fit}
 set.seed(42)
 rfsrc_Boston <- rfsrc(medv ~ ., data = Boston, # nolint: object_name_linter
-                      ntree = 100, importance = TRUE, err.block = 5)
+                      ntree = 100, importance = "permute",
+                      err.block = 5)
 rfsrc_Boston
 ```
 
@@ -247,10 +250,34 @@ prediction per predictor per background draw, per tract explained. Scoring
 all 506 tracts is expensive, so we explain a random sample of 25 instead,
 plenty to see the patterns at a fraction of the cost.
 
-```{r shap-fit}
+```{r shap-fit, eval=FALSE}
 set.seed(42)
 shap_sample <- Boston[sample(nrow(Boston), 25), setdiff(colnames(Boston), "medv")]
 gg_shp <- gg_shap(rfsrc_Boston, newdata = shap_sample, bg_n = 30)
+```
+
+```{r shap-fit-run, include=FALSE}
+# The chunk above is what this one runs. Its result is precomputed by
+# precompute_regression.R to keep the R CMD check vignette rebuild fast, and
+# used only when the bundle was made from this same forest (equal OOB
+# predictions). Otherwise SHAP is computed live. The bundle carries the RNG
+# state after the live call, so later chunks see the same stream either way.
+.rp <- tryCatch({
+  .cand <- c("regression_precomputed.rds",
+             file.path("vignettes", "regression_precomputed.rds"))
+  .hit <- .cand[file.exists(.cand)]
+  if (length(.hit)) readRDS(.hit[[1]]) else NULL
+}, error = function(e) NULL)
+if (!is.null(.rp) &&
+      isTRUE(all.equal(.rp$oob, rfsrc_Boston$predicted.oob))) {
+  shap_sample <- .rp$shap_sample
+  gg_shp <- .rp$gg_shp
+  assign(".Random.seed", .rp$seed, envir = globalenv()) # nolint: object_name_linter
+} else {
+  set.seed(42)
+  shap_sample <- Boston[sample(nrow(Boston), 25), setdiff(colnames(Boston), "medv")]
+  gg_shp <- gg_shap(rfsrc_Boston, newdata = shap_sample, bg_n = 30)
+}
 ```
 
 ## SHAP importance
@@ -325,8 +352,8 @@ plot(gg_v, xvar = "chas", alpha = 0.4) +
 ```
 
 Most tracts do not border the Charles River, and the predicted value
-distributions largely overlap, consistent with `chas` ranking last by minimal
-depth. VIMP ranks it fifth, so here the two measures disagree.
+distributions largely overlap, consistent with `chas` ranking next to last by
+both minimal depth and VIMP.
 
 ## Partial dependence
 
@@ -362,7 +389,9 @@ ggplot(pd$continuous, aes(x = x, y = yhat)) +
 ```
 
 `lstat` falls steeply up to about 10 percent and then levels off, while `rm`
-stays flat up to about 6.5 rooms and then climbs sharply to about 7.8. Shapes like these are awkward to
+stays flat up to about 6.5 rooms and then climbs sharply. Each curve stops at
+the 5th and 95th percentiles of its variable, where the data still support it
+(the `trim` argument), and the rug under it marks the tracts. Shapes like these are awkward to
 capture with a simple parametric transform, since you would have to guess
 the form in advance, but the random forest picks them up on its own.
 
@@ -464,13 +493,14 @@ averaging about 2 thousand dollars more at 6.75 rooms and another 5.5 at
 8.8, with the larger gaps at low `lstat`. That is the
 threshold the one-variable partial dependence curve for `rm` showed. And the
 lines are close to parallel. Value falls by about 12 thousand dollars as
-`lstat` climbs from 2 to 38 percent at every `rm` up to 6.75, and by 14.5 at
-8.8 rooms, with most of the drop coming before `lstat` reaches 15 percent.
+`lstat` climbs from 2 to 38 percent at every `rm` up to 6.4, and by about 13
+at 6.75 and 8.8 rooms, with most of the drop coming before `lstat` reaches 15
+percent.
 
 So the interaction the forest itself carries between `lstat` and `rm` is
 modest: holding everything else as observed, moving from the smallest to the
-largest homes adds 10.4 thousand dollars at the low end of the `lstat` axis,
-2 percent, and 8.1 at the high end, 38 percent. The coplots above suggested something stronger, and the
+largest homes adds 9.6 thousand dollars at the low end of the `lstat` axis,
+2 percent, and 8.7 at the high end, 38 percent. The coplots above suggested something stronger, and the
 two views answer different questions. A coplot conditions on tracts that
 exist, and large homes in high-`lstat` tracts are rare, so each panel mixes
 the `rm` effect with everything else that differs between those tracts.

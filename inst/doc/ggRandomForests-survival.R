@@ -74,15 +74,15 @@ st_labs <- c(
   age          = "Age (years)",
   sex          = "Female",
   ascites      = "Ascites",
-  hepato       = "Hepatomegaly",
+  hepatom      = "Hepatomegaly",
   spiders      = "Spiders",
   edema        = "Edema (0, 0.5, 1)",
   bili         = "Serum Bilirubin (mg/dl)",
   chol         = "Serum Cholesterol (mg/dl)",
   albumin      = "Albumin (gm/dl)",
   copper       = "Urine Copper (ug/day)",
-  alk.phos     = "Alkaline Phosphatase (U/liter)",
-  ast          = "SGOT (U/ml)",
+  alk          = "Alkaline Phosphatase (U/liter)",
+  sgot         = "SGOT (U/ml)",
   trig         = "Triglycerides (mg/dl)",
   platelet     = "Platelets (per cubic ml/1000)",
   prothrombin  = "Prothrombin Time (sec)",
@@ -175,7 +175,7 @@ rfsrc_pbc <- rfsrc(Surv(years, status) ~ .,
                    ntree     = 100,
                    nsplit    = 10,
                    tree.err  = TRUE,
-                   importance = TRUE)
+                   importance = "permute")
 
 
 ## ----error-plot, fig.height=4, fig.cap="OOB prediction error vs. number of trees."----
@@ -200,8 +200,7 @@ plot(gg_rfsrc(rfsrc_pbc, by = "treatment")) +
 
 ## ----predict-test, fig.cap="Predicted survival for non-trial patients (test set)."----
 rfsrc_pbc_test <- predict(rfsrc_pbc, newdata = pbc_test,
-                          na.action = "na.impute",
-                          importance = TRUE)
+                          na.action = "na.impute")
 
 plot(gg_rfsrc(rfsrc_pbc_test), alpha = 0.2) +
   scale_color_manual(values = event_colors) +
@@ -316,33 +315,33 @@ plot(gg_v1, xvar = "bili", alpha = 0.5) +
 
 ## ----surface-data, error=TRUE, cache=FALSE------------------------------------
 try({
-# Create grid of albumin values
-alb_grid <- quantile_pts(pbc_trial$albumin, groups = 5)
+alb_grid <- quantile_pts(rfsrc_pbc$xvar$albumin, groups = 5)
 
-# For each albumin value, compute partial dependence on bili at ~1 year
-surface_list <- lapply(alb_grid, function(alb_val) {
-  newx <- pbc_trial[, rfsrc_pbc$xvar.names, drop = FALSE]
-  newx$albumin <- alb_val
-  pd_alb <- gg_partial_rfsrc(rfsrc_pbc, xvar.names = "bili",
-                              newx = newx, partial.time = t1yr)
-  df <- pd_alb$continuous
-  df$albumin <- alb_val
-  df
+# newx only sets the evaluation grid: the bili quantile points, and the
+# distinct albumin values to condition on through xvar2.name. The average
+# itself always runs over the training data, so overwriting newx$albumin
+# alone would change nothing.
+newx <- rfsrc_pbc$xvar
+newx$albumin <- rep_len(alb_grid, nrow(newx))
+
+pd_surface <- gg_partial_rfsrc(rfsrc_pbc, xvar.names = "bili",
+                               xvar2.name = "albumin", newx = newx,
+                               partial.time = t1yr)
+surface_df <- pd_surface$continuous
+surface_df$albumin <- surface_df$grp
 })
 
-surface_df <- bind_rows(surface_list)
-})
 
-
-## ----pd-surface, error=TRUE, fig.height=5, fig.cap="Partial dependence surface: survival at 1 year as a function of bilirubin and albumin. Fill color is the predicted survival probability."----
+## ----pd-surface, error=TRUE, fig.height=5, fig.cap="Partial dependence of 1-year survival on bilirubin, one line for each of five albumin values held fixed across all patients."----
 try({
 if (!exists("surface_df")) {
   message("surface_df not available --- skipping surface (see surface-data chunk error above).")
 } else {
-  ggplot(surface_df, aes(x = x, y = albumin, fill = yhat)) +
-    geom_tile() +
-    scale_fill_viridis_c(name = "Survival") +
-    labs(x = "Bilirubin", y = "Albumin") +
+  ggplot(surface_df, aes(x = x, y = yhat, color = factor(round(albumin, 2)))) +
+    geom_line(linewidth = 1) +
+    scale_x_log10() +
+    scale_color_viridis_d(name = "Albumin\n(gm/dl)") +
+    labs(x = "Serum Bilirubin (mg/dl, log scale)", y = "Survival at 1 year") +
     theme_bw()
 }
 })

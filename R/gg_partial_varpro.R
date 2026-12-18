@@ -58,7 +58,10 @@
 #' columns unaveraged so the plot method can draw boxplots. Path C
 #' (\code{scale = "chf"}) takes a different route: we hand the
 #' underlying \code{rfsrc} forest to \code{gg_partial_rfsrc} so you get a
-#' cumulative-hazard curve on the usual rfsrc scale instead.
+#' cumulative-hazard curve on the usual rfsrc scale instead. That route
+#' takes \code{gg_partial_rfsrc}'s defaults: the grid of each continuous
+#' predictor spans its 5th to 95th percentile (\code{trim = 0.05}), and the
+#' plot draws a rug of the training values within each curve's range.
 #' \code{scale = "surv"} stays on the \code{partialpro} path, through an
 #' \eqn{S(\tau)} learner (see \strong{Details}).
 #'
@@ -94,7 +97,8 @@
 #' cases differ under one fitted forest; varPro's is narrower still because
 #' \code{partialpro()} gives every case the cohort-mean intercept. To see
 #' how uncertain the curve is, refit on subsamples. The
-#' \code{varpro-small-data} vignette shows both.
+#' \href{https://ehrlinger.github.io/ggRandomForests/articles/varpro-small-data.html}{varPro on small or sparse
+#' data} article shows both.
 #'
 #' @param part_dta Partial plot data from \code{varPro::partialpro}.  Each
 #'   element must contain \code{xvirtual}, \code{xorg}, \code{yhat.par},

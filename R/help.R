@@ -51,6 +51,9 @@
 #' \itemize{
 #' \item \code{\link{gg_rfsrc}}: predicted versus observed values.
 #' \item \code{\link{gg_error}}: OOB error against the number of trees.
+#' \item \code{\link{gg_learning}}: OOB error and VIMP-ranking stability
+#'   against the number of events, from subsamples saved by
+#'   \code{\link{learning_subsample}}.
 #' \item \code{\link{gg_vimp}}: variable importance ranking
 #'   (Ishwaran et al. 2010).
 #' \item \code{\link{gg_variable}}: marginal variable dependence.
@@ -108,8 +111,8 @@
 #'   or OOB iAUC.
 #' }
 #'
-#' See \code{vignette("rhf", package = "ggRandomForests")} for a longitudinal
-#' workflow that uses all four RHF families.
+#' See the \href{https://ehrlinger.github.io/ggRandomForests/articles/rhf.html}{RHF article} for a
+#' longitudinal workflow that uses all four RHF families.
 #'
 #' \pkg{varPro} is a required dependency (\code{Imports}), so the varPro
 #' families are always available. \pkg{randomForestRHF} and \pkg{kernelshap}

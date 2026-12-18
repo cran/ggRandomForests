@@ -123,7 +123,8 @@ function detects the classification family from the factor response.
 ```{r rfsrc-fit}
 set.seed(42)
 rfsrc_iris <- rfsrc(Species ~ ., data = iris,
-                    ntree = 100, importance = TRUE, err.block = 5)
+                    ntree = 100, importance = "permute",
+                    err.block = 5)
 rfsrc_iris
 ```
 
@@ -172,9 +173,9 @@ plot(gg_vimp(rfsrc_iris))
 
 `Petal.Length` and `Petal.Width` dominate every facet; `Sepal.Length` and
 `Sepal.Width` barely register, consistent with the EDA. Look closely at the
-*virginica* facet: `Sepal.Length` has a small negative VIMP there (colored
-differently), meaning permuting it very slightly *helped* virginica
-predictions in this fit. That kind of disagreement across facets is exactly
+*versicolor* facet: `Sepal.Length` and `Sepal.Width` have small negative VIMP
+there (colored differently), meaning permuting them very slightly *helped*
+versicolor predictions in this fit. That kind of disagreement across facets is exactly
 what a per-class VIMP breakdown is for; a single overall score would have
 hidden it. (This is a distinct question from the permutation-vs-varPro
 comparison covered in `vignette("varpro", package = "ggRandomForests")`,
@@ -210,9 +211,31 @@ explaining all 150 flowers takes about two seconds, so there is no need for
 the random-sample workaround the regression vignette uses on the larger,
 higher-dimensional Boston housing data.
 
-```{r shap-fit}
+```{r shap-fit, eval=FALSE}
 set.seed(43)
 gg_shp <- gg_shap(rfsrc_iris, bg_n = 30, which.class = 3)
+```
+
+```{r shap-fit-run, include=FALSE}
+# The chunk above is what this one runs. Its result is precomputed by
+# precompute_classification.R to keep the R CMD check vignette rebuild fast,
+# and used only when the bundle was made from this same forest (equal OOB
+# predictions). Otherwise SHAP is computed live. The bundle carries the RNG
+# state after the live call, so later chunks see the same stream either way.
+.cp <- tryCatch({
+  .cand <- c("classification_precomputed.rds",
+             file.path("vignettes", "classification_precomputed.rds"))
+  .hit <- .cand[file.exists(.cand)]
+  if (length(.hit)) readRDS(.hit[[1]]) else NULL
+}, error = function(e) NULL)
+if (!is.null(.cp) &&
+      isTRUE(all.equal(.cp$oob, rfsrc_iris$predicted.oob))) {
+  gg_shp <- .cp$gg_shp
+  assign(".Random.seed", .cp$seed, envir = globalenv()) # nolint: object_name_linter
+} else {
+  set.seed(43)
+  gg_shp <- gg_shap(rfsrc_iris, bg_n = 30, which.class = 3)
+}
 ```
 
 ## SHAP importance

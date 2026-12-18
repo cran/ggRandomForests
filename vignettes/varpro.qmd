@@ -135,7 +135,7 @@ using an isolation-forest variant. **`gg_ivarpro()`** computes per-observation
 local importance. A separate set of *unsupervised* wrappers
 (`gg_udependent()`, `gg_beta_uvarpro()`, and `gg_sdependent()`) reads structure
 off a `uvarpro()` fit that has no response at all; those get their own
-walk-through in the companion [uvarpro vignette](uvarpro.html).
+walk-through in the companion [uvarpro article](https://ehrlinger.github.io/ggRandomForests/articles/uvarpro.html) on the package website.
 
 This vignette walks the five supervised wrappers on three worked examples: a
 regression problem (Boston housing), a classification problem (iris,
@@ -282,7 +282,7 @@ signal: a variable that ranks high here but low there is one whose
 local linear effect inside many rules is real even when the release
 contrast is modest.
 
-## Unsupervised views: see the uvarpro vignette
+## Unsupervised views: see the uvarpro article
 
 The wrappers so far all score variables against a response. varPro also has an
 unsupervised mode: `varPro::uvarpro()` grows a forest on the predictor matrix
@@ -290,7 +290,7 @@ alone, and three more wrappers read off that fit: `gg_udependent()` draws the
 cross-variable dependency network, `gg_beta_uvarpro()` ranks the variables by
 their entropy contribution, and `gg_sdependent()` marks the cut between signal
 and noise. Because there is no outcome in play, they get their own short
-walk-through in the companion [uvarpro vignette](uvarpro.html).
+walk-through in the companion [uvarpro article](https://ehrlinger.github.io/ggRandomForests/articles/uvarpro.html) on the package website.
 
 ## Anomaly scoring with `gg_isopro()`
 
@@ -631,8 +631,8 @@ this. For survival fits, use the parts of the toolkit that do work:
 varPro's defaults suit a large data set, where every candidate variable gets
 many chances to be tested. On a small one, or one with many rare factor
 levels, some variables are barely tested and the output does not say which.
-The companion vignette, *varPro on small or sparse data*
-(`vignette("varpro-small-data", package = "ggRandomForests")`), works through
+The companion article on the package website,
+[*varPro on small or sparse data*](https://ehrlinger.github.io/ggRandomForests/articles/varpro-small-data.html), works through
 the full PBC data with permuted noise columns added. It covers which variables
 varPro actually tested (`varpro_coverage()`), what a z of zero means, how much
 the `trim` and the 0.79 cutoff change the answer, checking a screen against
@@ -744,7 +744,7 @@ rules estimate for a strong one. What changes is varPro's importance ranking:
 the filter no longer stops the weak variables from earning a score, so read
 the ranking off a screened fit when a screened ranking is what you are after. With the weights
 off, varPro also tries every predictor at every split (`mtry = Inf`) unless you
-pass `mtry`; the "varPro on small or sparse data" vignette shows why you should
+pass `mtry`; the "varPro on small or sparse data" article shows why you should
 lower it.
 
 Two ways to fit, then, for two questions. Keep varPro's defaults when you want

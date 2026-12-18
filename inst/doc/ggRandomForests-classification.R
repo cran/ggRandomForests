@@ -48,7 +48,8 @@ ggplot(iris, aes(x = Sepal.Length, y = Sepal.Width, color = Species)) +
 ## ----rfsrc-fit----------------------------------------------------------------
 set.seed(42)
 rfsrc_iris <- rfsrc(Species ~ ., data = iris,
-                    ntree = 100, importance = TRUE, err.block = 5)
+                    ntree = 100, importance = "permute",
+                    err.block = 5)
 rfsrc_iris
 
 
@@ -68,9 +69,31 @@ plot(gg_vimp(rfsrc_iris))
 md_iris <- max.subtree(rfsrc_iris)
 
 
-## ----shap-fit-----------------------------------------------------------------
-set.seed(43)
-gg_shp <- gg_shap(rfsrc_iris, bg_n = 30, which.class = 3)
+## ----shap-fit, eval=FALSE-----------------------------------------------------
+# set.seed(43)
+# gg_shp <- gg_shap(rfsrc_iris, bg_n = 30, which.class = 3)
+
+
+## ----shap-fit-run, include=FALSE----------------------------------------------
+# The chunk above is what this one runs. Its result is precomputed by
+# precompute_classification.R to keep the R CMD check vignette rebuild fast,
+# and used only when the bundle was made from this same forest (equal OOB
+# predictions). Otherwise SHAP is computed live. The bundle carries the RNG
+# state after the live call, so later chunks see the same stream either way.
+.cp <- tryCatch({
+  .cand <- c("classification_precomputed.rds",
+             file.path("vignettes", "classification_precomputed.rds"))
+  .hit <- .cand[file.exists(.cand)]
+  if (length(.hit)) readRDS(.hit[[1]]) else NULL
+}, error = function(e) NULL)
+if (!is.null(.cp) &&
+      isTRUE(all.equal(.cp$oob, rfsrc_iris$predicted.oob))) {
+  gg_shp <- .cp$gg_shp
+  assign(".Random.seed", .cp$seed, envir = globalenv()) # nolint: object_name_linter
+} else {
+  set.seed(43)
+  gg_shp <- gg_shap(rfsrc_iris, bg_n = 30, which.class = 3)
+}
 
 
 ## ----shap-importance-plot, fig.cap="Mean absolute SHAP value per predictor, virginica probability."----

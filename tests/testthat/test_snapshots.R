@@ -528,9 +528,23 @@ test_that("snapshot: gg_tune_rhf iAUC path", {
   vdiffr::expect_doppelganger("gg-tune-rhf-iauc", plot(x))
 })
 
+test_that("snapshot: gg_learning stability and error panels", {
+  skip_if_not_installed("vdiffr")
+  skip_on_cran()
+  if (!identical(Sys.getenv("VDIFFR_RUN_TESTS", "false"), "true")) {
+    skip("vdiffr snapshots skipped (set VDIFFR_RUN_TESTS=true to run)")
+  }
+  x <- gg_learning(.fake_learning(), top_k = 3)
+  vdiffr::expect_doppelganger("gg-learning-stability", plot(x))
+  vdiffr::expect_doppelganger("gg-learning-error", plot(x, panel = "error"))
+})
+
 test_that("snapshot: gg_rhf_importance priority matrix", {
   skip_if_not_installed("vdiffr")
   skip_if_not_installed("randomForestRHF")
+  # The rule cache comes from varPro::varpro.strength(), which 3.4.0 changed;
+  # the baseline is drawn with 3.4.0, and older varPro draws the earlier image.
+  skip_if_not_installed("varPro", minimum_version = "3.4.0")
   skip_on_cran()
   if (!identical(Sys.getenv("VDIFFR_RUN_TESTS", "false"), "true")) {
     skip("vdiffr snapshots skipped (set VDIFFR_RUN_TESTS=true to run)")
@@ -709,6 +723,41 @@ local({
     vdiffr::expect_doppelganger("gg_partial_rfsrc continuous survival by group",
                                 plot(gg_dta))
   })
+})
+
+# A continuous partial dependence curve with its confidence band and the rug
+# of observed values, written out by hand as above.
+test_that("snapshot: gg_partial_rfsrc continuous band and rug", {
+  x    <- seq(60, 90, length.out = 7)
+  yhat <- 20 + (x - 60)^2 / 15
+  se   <- c(6, 4, 3, 2.5, 3, 4, 6)
+  cont <- data.frame(x = x, yhat = yhat, name = "Temp", se = se,
+                     lower = yhat - 1.96 * se, upper = yhat + 1.96 * se)
+  obs  <- data.frame(name = "Temp",
+                     x = c(57, 61, 64, 66, 68, 72, 74, 75, 76, 78, 79, 81,
+                           81, 82, 84, 85, 86, 88, 90, 93))
+  gg_dta <- structure(list(continuous = cont, categorical = NULL),
+                      class = "gg_partial_rfsrc", observed = obs)
+  vdiffr::expect_doppelganger("gg_partial_rfsrc continuous band and rug",
+                              plot(gg_dta))
+})
+
+# The same for a survival forest: one band per horizon, in its curve's color.
+test_that("snapshot: gg_partial_rfsrc survival bands by horizon", {
+  grid <- expand.grid(x = seq(40, 80, by = 5), time = c(30, 90))
+  grid$yhat  <- 0.95 - grid$time / 400 - (grid$x - 40) / 300
+  grid$se    <- 0.02 + abs(grid$x - 60) / 1000
+  grid$lower <- grid$yhat - 1.96 * grid$se
+  grid$upper <- grid$yhat + 1.96 * grid$se
+  grid$name  <- "age"
+  obs <- data.frame(name = "age",
+                    x = c(35, 41, 44, 47, 50, 52, 55, 58, 60, 61, 63, 64,
+                          66, 68, 70, 73, 77, 82))
+  gg_dta <- structure(list(continuous = grid, categorical = NULL),
+                      class = "gg_partial_rfsrc", partial.type = "surv",
+                      observed = obs)
+  vdiffr::expect_doppelganger("gg_partial_rfsrc survival bands by horizon",
+                              plot(gg_dta))
 })
 
 } else {

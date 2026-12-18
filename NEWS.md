@@ -1,5 +1,131 @@
 Package: ggRandomForests
-Version: 4.0.0
+Version: 4.1.0
+
+ggRandomForests 4.1.0
+=====================
+
+* `gg_partial_rfsrc()` gains `band = TRUE`, a pointwise, nominal 95%
+  confidence band around each continuous partial dependence curve. The forest
+  is grown again on `B` subsamples drawn without replacement as
+  `randomForestSRC::subsample()` draws them (`subratio`, about 37% of the
+  observations by default), each subsample forest is read on the full
+  forest's grid and, for a survival forest, at the last event time at or
+  before each horizon (survival 1 and CHF 0 before its first event), and the
+  band is the curve plus or minus 1.96 delete-d jackknife standard errors
+  (Ishwaran and Lu, 2019), the same estimate `subsample()` gives for VIMP.
+  It is off by default; `B = 100` costs about 37 fits of the full forest.
+  Mortality (`partial.type = "mort"`) has no band, because it scales with the
+  number of events a forest sees.
+* `gg_partial_rfsrc()` gains `trim`, and **its default grid changes**: the
+  `n_eval` points of a continuous predictor now span its 5th to 95th
+  percentile (`trim = 0.05`) instead of its minimum to maximum, where each
+  end point rested on a single observation. `trim = 0` restores the old grid.
+  A grid passed through `newx` is used as given, and a variable that would
+  trim to a single value keeps its full range. The `scale = "chf"` path of
+  `gg_partial_varpro()`, which calls `gg_partial_rfsrc()`, trims the same way;
+  it has no `trim` argument of its own yet, so that grid cannot be widened
+  there. `gg_partial()`, which wraps `plot.variable()`, is not trimmed.
+* `plot.gg_partial_rfsrc()` draws the band as a ribbon, and a rug of the
+  training values inside each continuous curve's range (`rug = TRUE`, the
+  default), so the reader can see where the curve rests on many observations
+  and where on few. The `scale = "chf"` plots of `gg_partial_varpro()` gain
+  the rug too.
+* `gg_partial_rfsrc(band = TRUE)` now stops at once for a forest grown with
+  `bootstrap = "by.user"` or a `sampsize` per class, whose settings a
+  subsample refit cannot carry. It used to grow nothing and return a band of
+  `NA` with a warning for each variable.
+* Tests now cover the `gg_partial_rfsrc(band = TRUE)` refusals, missing-outcome
+  strata, the settings a subsample refit carries over, and the empty rug and
+  ribbon cases. Tests only; no user-visible change.
+
+* **Behaviour change:** when an `rfsrc` fit stores no importance,
+  `gg_vimp()` now computes permutation VIMP
+  (`randomForestSRC::vimp(importance = "permute")`). It previously called
+  `vimp()` with its default, which is anti-split VIMP, while the
+  documentation described permutation VIMP. Rankings and values from that
+  fallback path can change. Fits that already carry importance are
+  unaffected. The fallback also no longer loses the variable names on a
+  classification forest: it used to flatten the per-class importance matrix
+  and rank the values under the names `1`, `2`, and so on.
+* For an `rfsrc` fit, `gg_vimp()` results carry a `vimp_type` attribute
+  naming the VIMP method the forest used (`"anti"` for `importance = TRUE`,
+  `"permute"`, ...).
+* `gg_vimp()` documentation no longer says `rfsrc()`'s `importance` argument
+  gives permutation VIMP; it explains that `importance = TRUE` means
+  anti-split VIMP and to ask for `importance = "permute"`. Its examples, and
+  the README quick start, now ask for `importance = "permute"`. The
+  `plot.gg_vimp()`, `gg_ivarpro()` and `gg_rfsrc()` help pages no longer call
+  rfsrc importance permutation VIMP or its tree sample a bootstrap.
+* The getting-started vignette fits its `randomForest()` example with
+  `importance = TRUE`, so `gg_vimp()` reports the permutation importance the
+  text describes rather than node purity.
+* The survival vignette's variable labels now use the `pbc` column names
+  `hepatom`, `alk` and `sgot`, so those three variables get their labels.
+* The regression vignette no longer describes the forest as bootstrap
+  aggregation: randomForestSRC grows each tree on 63.2% of the cases drawn
+  without replacement by default.
+
+* The `gg_rhf_importance()` priority-matrix snapshot is drawn with varPro
+  3.4.0 and skips on older varPro. `randomForestRHF::varpro.cache.rhf()`
+  builds its rule cache with `varPro::varpro.strength()`, which 3.4.0
+  changed, so the plot moves with it. Tests only; no user-visible change.
+
+* The regression, classification and survival vignettes now ask for
+  `importance = "permute"`. Since randomForestSRC 2.14.0, `importance = TRUE`
+  gives anti-split VIMP, while the prose describes Breiman-Cutler permutation
+  VIMP.
+* The survival vignette's bilirubin-albumin partial dependence surface now
+  passes `xvar2.name = "albumin"`. It previously overwrote `albumin` in
+  `newx`, which sets only the evaluation grid, so every row of the surface
+  was the same bilirubin curve.
+* Four vignettes are now articles on the pkgdown site only,
+  <https://ehrlinger.github.io/ggRandomForests/articles/>, and no longer ship
+  with the package: "Random Hazard Forests" (`rhf`), "varPro on small or
+  sparse data" (`varpro-small-data`), "Variable selection without an outcome:
+  unsupervised varPro" (`uvarpro`) and "Explaining a forest: five views of a
+  variable's effect" (`explainability`). The regression and classification
+  vignettes load precomputed SHAP values when the stored out-of-bag
+  predictions match the forest grown during the build, and compute them
+  live otherwise. Three slow test files skip on CRAN. Together these bring
+  `R CMD check` back under CRAN's ten-minute limit.
+
+* New `gg_learning()` and `plot.gg_learning()` draw learning curves from saved
+  `randomForestSRC::subsample()` results: OOB error, and the stability of the
+  top-k VIMP ranking (Jaccard index and Kendall's tau across replicates),
+  against the number of events (#402). `gg_error()` says whether there are
+  enough trees; `gg_learning()` says whether there is enough data, for
+  prediction and, separately, for the variable ranking. In simulation the
+  second needed several times the events of the first. Like `gg_tune_rhf()`,
+  it only tidies. New `learning_subsample()` runs the refits once per
+  fraction, plus a double bootstrap for the whole cohort, and records whether
+  each draw was stratified, which `subsample()` does not; that is what lets
+  `gg_learning()` report the events in each refit as exact. Fractions with
+  fewer than `min_events` events, and those above 0.5, are flagged and drawn
+  open, because both distort the curve.
+
+* `plot.gg_learning()` draws the whole-cohort double bootstrap as a square,
+  labeled "whole cohort (expected)": it draws with replacement, so its event
+  count is the number expected in each draw, not an exact one. The square is
+  open when that count is below `min_events`. `gg_learning()` now warns when
+  `top_k` covers every predictor and gives `jaccard` as `NA` there, since a
+  top set of all the predictors is the same in every replicate and would
+  score a perfect 1 however the ranking moved.
+
+* `learning_subsample()` leaves out the whole-cohort double bootstrap, with a
+  warning, when the forest imputed missing values (`na.action =
+  "na.impute"` on data with any missing value). `randomForestSRC` 3.10.0
+  crashes R double-bootstrapping such a forest, in every family; the
+  subsamples are unaffected, and `gg_learning()` draws the curve without the
+  whole-cohort point.
+
+* Documentation sweep for 4.1.0. The `plot.gg_rfsrc()` help no longer calls
+  the in-bag sample a bootstrap. The `gg_partial_varpro()` help says its
+  `scale = "chf"` route takes `gg_partial_rfsrc()`'s trimmed grid and rug, and
+  the `gg_learning()` help says which VIMP the stability curve ranks. The
+  survival vignette describes its partial dependence plot correctly (one curve
+  per time horizon, not per predictor value), and the README and pkgdown news
+  menu name 4.1.0.
+
 
 ggRandomForests v4.0.0
 ======================
